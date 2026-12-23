@@ -20,13 +20,19 @@
 #ifndef USB_DEVICE_ID_LOGITECH_PRO_X_2_LIGHTSPEED
 #define USB_DEVICE_ID_LOGITECH_PRO_X_2_LIGHTSPEED	0x0af7
 #endif
+#ifndef USB_DEVICE_ID_LOGITECH_PRO_X3_LIGHTSPEED
+#define USB_DEVICE_ID_LOGITECH_PRO_X3_LIGHTSPEED	0x0b45
+#endif
 
 /*
  * The receiver carries a consumer collection for the media keys and two vendor
  * collections. The battery answers on usage page 0xffa0, which exchanges fixed
  * size frames on report 0x51. One request is enough, there is no handshake.
+ *
+ * Newer receivers use report 0x50 instead, which carries the address of the
+ * headset in the second byte. Everything after it moves along by one byte, so
+ * the offsets below are for report 0x51 and a model adds its own header size.
  */
-#define LOGI_HEADSET_REPORT_ID		0x51
 #define LOGI_HEADSET_FRAME_SIZE		64
 
 /* Every frame names its kind in the second byte. */
@@ -34,9 +40,11 @@
 #define LOGI_HEADSET_KIND_POWER		0x05
 #define LOGI_HEADSET_KIND_BATTERY	0x0b
 
-/* Offsets into a battery frame, which carries a tag of its own. */
+/*
+ * Offsets into a battery frame, which carries a tag of its own: the index of
+ * the battery feature on the headset.
+ */
 #define LOGI_HEADSET_BATTERY_TAG	8
-#define LOGI_HEADSET_BATTERY_TAG_VALUE	0x04
 #define LOGI_HEADSET_BATTERY_LEVEL	10
 #define LOGI_HEADSET_BATTERY_STATE	12
 #define LOGI_HEADSET_STATE_CHARGING	0x02
@@ -52,12 +60,39 @@
 /* Wait between a power-on event and the request, so the radio link settles. */
 #define LOGI_HEADSET_WAKE_DELAY		HZ
 
-static const u8 logi_headset_battery_request[] = {
-	LOGI_HEADSET_REPORT_ID, 0x08, 0x00, 0x03, 0x1a, 0x00, 0x03, 0x00, 0x04, 0x0a
+struct logi_headset_model {
+	const u8 *request;	/* the battery request; its first byte is the report ID */
+	size_t request_len;
+	u8 offset;		/* header bytes in front of the report 0x51 layout */
+	u8 battery_tag;
+};
+
+static const u8 logi_headset_pro_x_2_request[] = {
+	0x51, 0x08, 0x00, 0x03, 0x1a, 0x00, 0x03, 0x00, 0x04, 0x0a
+};
+
+static const struct logi_headset_model logi_headset_pro_x_2 = {
+	.request = logi_headset_pro_x_2_request,
+	.request_len = sizeof(logi_headset_pro_x_2_request),
+	.offset = 0,
+	.battery_tag = 0x04,
+};
+
+/* Report 0x50, headset at address 0x23, battery feature at index 5. */
+static const u8 logi_headset_pro_x3_request[] = {
+	0x50, 0x23, 0x08, 0x00, 0x03, 0x1a, 0x00, 0x03, 0x00, 0x05, 0x0a
+};
+
+static const struct logi_headset_model logi_headset_pro_x3 = {
+	.request = logi_headset_pro_x3_request,
+	.request_len = sizeof(logi_headset_pro_x3_request),
+	.offset = 1,
+	.battery_tag = 0x05,
 };
 
 struct logi_headset {
 	struct hid_device *hdev;
+	const struct logi_headset_model *model;
 	struct power_supply *battery;
 	struct power_supply_desc desc;
 	struct delayed_work poll;
@@ -146,8 +181,7 @@ static int logi_headset_ask(struct logi_headset *headset)
 	if (!frame)
 		return -ENOMEM;
 
-	memcpy(frame, logi_headset_battery_request,
-	       sizeof(logi_headset_battery_request));
+	memcpy(frame, headset->model->request, headset->model->request_len);
 
 	/* Same fallback as hidraw, for a device without an interrupt out endpoint. */
 	ret = hid_hw_output_report(headset->hdev, frame, LOGI_HEADSET_FRAME_SIZE);
@@ -182,17 +216,21 @@ static int logi_headset_raw_event(struct hid_device *hdev,
 				  struct hid_report *report, u8 *data, int size)
 {
 	struct logi_headset *headset = hid_get_drvdata(hdev);
+	const struct logi_headset_model *model = headset->model;
 	unsigned long flags;
 	bool changed = false;
 
-	if (size <= LOGI_HEADSET_BATTERY_STATE ||
-	    data[0] != LOGI_HEADSET_REPORT_ID)
+	if (size <= LOGI_HEADSET_BATTERY_STATE + model->offset ||
+	    data[0] != model->request[0])
 		return 0;
+
+	/* From here on, the offsets are the same for every model. */
+	data += model->offset;
 
 	spin_lock_irqsave(&headset->lock, flags);
 	switch (data[1]) {
 	case LOGI_HEADSET_KIND_BATTERY:
-		if (data[LOGI_HEADSET_BATTERY_TAG] == LOGI_HEADSET_BATTERY_TAG_VALUE &&
+		if (data[LOGI_HEADSET_BATTERY_TAG] == model->battery_tag &&
 		    data[LOGI_HEADSET_BATTERY_LEVEL] <= 100) {
 			headset->capacity = data[LOGI_HEADSET_BATTERY_LEVEL];
 			headset->charging = data[LOGI_HEADSET_BATTERY_STATE] ==
@@ -244,6 +282,7 @@ static int logi_headset_probe(struct hid_device *hdev,
 		return -ENOMEM;
 
 	headset->hdev = hdev;
+	headset->model = (const struct logi_headset_model *)id->driver_data;
 	spin_lock_init(&headset->lock);
 	INIT_DELAYED_WORK(&headset->poll, logi_headset_poll);
 	hid_set_drvdata(hdev, headset);
@@ -306,7 +345,11 @@ static void logi_headset_remove(struct hid_device *hdev)
 
 static const struct hid_device_id logi_headset_devices[] = {
 	{ HID_USB_DEVICE(USB_VENDOR_ID_LOGITECH,
-			 USB_DEVICE_ID_LOGITECH_PRO_X_2_LIGHTSPEED) },
+			 USB_DEVICE_ID_LOGITECH_PRO_X_2_LIGHTSPEED),
+	  .driver_data = (kernel_ulong_t)&logi_headset_pro_x_2 },
+	{ HID_USB_DEVICE(USB_VENDOR_ID_LOGITECH,
+			 USB_DEVICE_ID_LOGITECH_PRO_X3_LIGHTSPEED),
+	  .driver_data = (kernel_ulong_t)&logi_headset_pro_x3 },
 	{ }
 };
 MODULE_DEVICE_TABLE(hid, logi_headset_devices);
