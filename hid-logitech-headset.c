@@ -227,8 +227,9 @@ static int logi_headset_raw_event(struct hid_device *hdev,
 	unsigned long flags;
 	bool changed = false;
 
+	/* The report ID, and on report 0x50 the address of the headset. */
 	if (size <= LOGI_HEADSET_BATTERY_STATE + model->offset ||
-	    data[0] != model->request[0])
+	    memcmp(data, model->request, 1 + model->offset))
 		return 0;
 
 	/* From here on, the offsets are the same for every model. */
