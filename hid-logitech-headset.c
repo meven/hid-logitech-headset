@@ -71,23 +71,30 @@ static const u8 logi_headset_pro_x_2_request[] = {
 	0x51, 0x08, 0x00, 0x03, 0x1a, 0x00, 0x03, 0x00, 0x04, 0x0a
 };
 
-static const struct logi_headset_model logi_headset_pro_x_2 = {
-	.request = logi_headset_pro_x_2_request,
-	.request_len = sizeof(logi_headset_pro_x_2_request),
-	.offset = 0,
-	.battery_tag = 0x04,
-};
-
 /* Report 0x50, headset at address 0x23, battery feature at index 5. */
 static const u8 logi_headset_pro_x3_request[] = {
 	0x50, 0x23, 0x08, 0x00, 0x03, 0x1a, 0x00, 0x03, 0x00, 0x05, 0x0a
 };
 
-static const struct logi_headset_model logi_headset_pro_x3 = {
-	.request = logi_headset_pro_x3_request,
-	.request_len = sizeof(logi_headset_pro_x3_request),
-	.offset = 1,
-	.battery_tag = 0x05,
+/* driver_data of each device is an index into this table. */
+enum logi_headset_model_index {
+	LOGI_HEADSET_PRO_X_2,
+	LOGI_HEADSET_PRO_X3,
+};
+
+static const struct logi_headset_model logi_headset_models[] = {
+	[LOGI_HEADSET_PRO_X_2] = {
+		.request = logi_headset_pro_x_2_request,
+		.request_len = sizeof(logi_headset_pro_x_2_request),
+		.offset = 0,
+		.battery_tag = 0x04,
+	},
+	[LOGI_HEADSET_PRO_X3] = {
+		.request = logi_headset_pro_x3_request,
+		.request_len = sizeof(logi_headset_pro_x3_request),
+		.offset = 1,
+		.battery_tag = 0x05,
+	},
 };
 
 struct logi_headset {
@@ -277,12 +284,16 @@ static int logi_headset_probe(struct hid_device *hdev,
 	const char *name;
 	int ret;
 
+	/* A device added through new_id can carry any driver_data. */
+	if (id->driver_data >= ARRAY_SIZE(logi_headset_models))
+		return -ENODEV;
+
 	headset = devm_kzalloc(&hdev->dev, sizeof(*headset), GFP_KERNEL);
 	if (!headset)
 		return -ENOMEM;
 
 	headset->hdev = hdev;
-	headset->model = (const struct logi_headset_model *)id->driver_data;
+	headset->model = &logi_headset_models[id->driver_data];
 	spin_lock_init(&headset->lock);
 	INIT_DELAYED_WORK(&headset->poll, logi_headset_poll);
 	hid_set_drvdata(hdev, headset);
@@ -346,10 +357,10 @@ static void logi_headset_remove(struct hid_device *hdev)
 static const struct hid_device_id logi_headset_devices[] = {
 	{ HID_USB_DEVICE(USB_VENDOR_ID_LOGITECH,
 			 USB_DEVICE_ID_LOGITECH_PRO_X_2_LIGHTSPEED),
-	  .driver_data = (kernel_ulong_t)&logi_headset_pro_x_2 },
+	  .driver_data = LOGI_HEADSET_PRO_X_2 },
 	{ HID_USB_DEVICE(USB_VENDOR_ID_LOGITECH,
 			 USB_DEVICE_ID_LOGITECH_PRO_X3_LIGHTSPEED),
-	  .driver_data = (kernel_ulong_t)&logi_headset_pro_x3 },
+	  .driver_data = LOGI_HEADSET_PRO_X3 },
 	{ }
 };
 MODULE_DEVICE_TABLE(hid, logi_headset_devices);
