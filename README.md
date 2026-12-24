@@ -64,10 +64,13 @@ checked before the driver existed:
 ## Shown as a headset in Plasma
 
 UPower takes the device kind from the sound card's `SOUND_FORM_FACTOR`, which systemd sets by
-matching the model name. "PRO_X_2_LIGHTSPEED" carries no "headset", so the kind stays
-"audio-device", which the Plasma applet does not list. Until
-https://github.com/systemd/systemd/pull/43737 lands, install the entry from this repository
-(the AUR package installs it for you):
+matching the model name. "PRO_X_2_LIGHTSPEED" and "PRO_X3_LIGHTSPEED" carry no "headset", so
+the kind stays "audio-device", which the Plasma applet does not list.
+
+systemd 262 and later know the PRO X 2 (https://github.com/systemd/systemd/pull/43737). The
+same entry for the PRO X3 is proposed in https://github.com/systemd/systemd/pull/45600. With an
+older systemd, or for the PRO X3, install the entry from this repository (the AUR package
+installs it for you):
 
     sudo install -m 644 71-hid-logitech-headset.hwdb /etc/udev/hwdb.d/
     sudo systemd-hwdb update

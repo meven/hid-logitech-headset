@@ -1,7 +1,8 @@
 # The USB product strings of the PRO X 2 and PRO X3 LIGHTSPEED receivers carry no "headset", so
 # 78-sound-card.rules gives their sound card no SOUND_FORM_FACTOR and UPower reports the
-# battery as a generic audio device. systemd carries the PRO X 2 entry since
-# https://github.com/systemd/systemd/pull/43737 and the PRO X3 entry is proposed there too.
+# battery as a generic audio device. systemd 262 carries the PRO X 2 entry
+# (https://github.com/systemd/systemd/pull/43737); the PRO X3 entry is proposed in
+# https://github.com/systemd/systemd/pull/45600.
 usb:v046Dp0AF7*
 usb:v046Dp0B45*
  SOUND_FORM_FACTOR=headset
