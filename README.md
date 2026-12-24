@@ -1,12 +1,14 @@
 # hid-logitech-headset
 
 Linux kernel driver that reports the battery of the Logitech PRO X 2 LIGHTSPEED headset
-(USB receiver `046d:0af7`) as a power supply, so UPower, GNOME and the Plasma battery applet
-show its level.
+(USB receiver `046d:0af7`) and PRO X3 LIGHTSPEED headset (`046d:0b45`) as a power supply, so
+UPower, GNOME and the Plasma battery applet show its level.
 
 This is the out-of-tree build of a patch under review on linux-input:
 https://lore.kernel.org/linux-input/20261011124110.62621-1-meven@kde.org/T/#u
-(v3, v4 follows on the same list). The source is the v4 patch, with the USB ids carried locally
+(v3, v4 follows on the same list). PRO X3 support is Michael Neys's patch on the same list:
+https://lore.kernel.org/linux-input/20261223-pro-x3-v1-1-91a34d86822c@neys.be/
+The source is the v4 patch plus that one, with the USB ids carried locally
 since `hid-ids.h` is private to the kernel tree.
 
 ## Why a driver
@@ -79,8 +81,9 @@ the DKMS copy in `updates/` would otherwise take precedence over the in-tree mod
 
 ## Other headsets
 
-Only the PRO X 2 LIGHTSPEED `0af7` has been tested. The PRO X 2 variants `0afb` and `0afc`
-and the older G PRO / PRO X speak HID++ and belong to `hid-logitech-hidpp`. For other models,
+Only the PRO X 2 LIGHTSPEED `0af7` and the PRO X3 LIGHTSPEED `0b45` have been tested. The
+PRO X 2 variants `0afb` and `0afc` and the older G PRO / PRO X speak HID++ and belong to
+`hid-logitech-hidpp`. For other models,
 [HeadsetControl](https://github.com/Sapd/HeadsetControl) reads the battery from userspace.
 
 ### G522 LIGHTSPEED owners wanted
