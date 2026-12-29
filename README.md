@@ -4,12 +4,12 @@ Linux kernel driver that reports the battery of the Logitech PRO X 2 LIGHTSPEED 
 (USB receiver `046d:0af7`) and PRO X3 LIGHTSPEED headset (`046d:0b45`) as a power supply, so
 UPower, GNOME and the Plasma battery applet show its level.
 
-This is the out-of-tree build of a patch under review on linux-input:
-https://lore.kernel.org/linux-input/20261011124110.62621-1-meven@kde.org/T/#u
-(v3, v4 follows on the same list). PRO X3 support is Michael Neys's patch on the same list:
+The PRO X 2 driver is merged for Linux 7.5:
+https://git.kernel.org/torvalds/c/eaefbfc33fc582a8a2daf4106b8305496831e5f8
+This is its out-of-tree build, for older kernels. It also has the PRO X3 support from Michael
+Neys, a patch under review on linux-input:
 https://lore.kernel.org/linux-input/20261224-pro-x3-v2-1-be4bc7b52ed8@neys.be/
-The source is the v4 patch plus that one, with the USB ids carried locally
-since `hid-ids.h` is private to the kernel tree.
+The USB ids are carried locally, since `hid-ids.h` is private to the kernel tree.
 
 ## Why a driver
 
@@ -79,8 +79,11 @@ installs it for you):
 
 ## Once the kernel ships it
 
-When your distribution kernel includes `hid-logitech-headset`, run `sudo ./install.sh --remove`;
-the DKMS copy in `updates/` would otherwise take precedence over the in-tree module.
+Linux 7.5 includes the driver for the PRO X 2. From that version on, PRO X 2 owners can run
+`sudo ./install.sh --remove`, or remove the AUR package; the DKMS copy in `updates/` otherwise
+takes precedence over the in-tree module.
+
+PRO X3 owners still need this module on 7.5, until the kernel has the PRO X3 patch too.
 
 ## Other headsets
 
