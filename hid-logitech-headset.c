@@ -11,6 +11,7 @@
 #include <linux/power_supply.h>
 #include <linux/slab.h>
 #include <linux/spinlock.h>
+#include <linux/usb.h>
 #include <linux/workqueue.h>
 
 /* hid-ids.h is private to drivers/hid, so an out-of-tree build carries the ids. */
@@ -196,6 +197,17 @@ static int logi_headset_get_property(struct power_supply *psy,
 	return ret;
 }
 
+/* UPower hides the battery while the receiver has no headset. */
+static void logi_headset_set_connected(struct hid_device *hdev, bool connected)
+{
+	if (!hid_is_usb(hdev))
+		return;
+
+	usb_set_wireless_status(to_usb_interface(hdev->dev.parent),
+				connected ? USB_WIRELESS_STATUS_CONNECTED :
+					    USB_WIRELESS_STATUS_DISCONNECTED);
+}
+
 static int logi_headset_ask(struct logi_headset *headset)
 {
 	u8 *frame;
@@ -257,6 +269,7 @@ static int logi_headset_raw_event(struct hid_device *hdev,
 	const struct logi_headset_model *model = headset->model;
 	unsigned long flags;
 	bool changed = false;
+	bool present;
 
 	/* The report ID, and for report 0x50 the headset address, must match. */
 	if (size <= LOGI_HEADSET_BATTERY_STATE + model->offset ||
@@ -300,10 +313,13 @@ static int logi_headset_raw_event(struct hid_device *hdev,
 	default:
 		break;
 	}
+	present = headset->present;
 	spin_unlock_irqrestore(&headset->lock, flags);
 
-	if (changed)
+	if (changed) {
+		logi_headset_set_connected(hdev, present);
 		power_supply_changed(headset->battery);
+	}
 
 	/* Let the frame reach hidraw as well, userspace tools read it too. */
 	return 0;
@@ -348,6 +364,9 @@ static int logi_headset_probe(struct hid_device *hdev,
 	headset->desc.num_properties = ARRAY_SIZE(logi_headset_properties);
 	headset->desc.get_property = logi_headset_get_property;
 	cfg.drv_data = headset;
+
+	/* Until the headset answers the first request. */
+	logi_headset_set_connected(hdev, false);
 
 	headset->battery = devm_power_supply_register(&hdev->dev, &headset->desc,
 						      &cfg);
