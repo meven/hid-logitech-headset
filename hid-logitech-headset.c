@@ -55,6 +55,19 @@
  */
 #define LOGI_HEADSET_POWER_STATE	6
 
+/*
+ * An error reply has the length of a power frame. It carries 0xff, then the two
+ * bytes of the request that failed, then the error code.
+ */
+#define LOGI_HEADSET_ERROR		3
+#define LOGI_HEADSET_ERROR_REQUEST	4
+#define LOGI_HEADSET_ERROR_CODE		6
+#define LOGI_HEADSET_ERROR_VALUE	0xff
+#define LOGI_HEADSET_ERROR_UNREACHABLE	0x0b	/* seen with the headset off */
+
+/* The two bytes of a request that an error reply repeats. */
+#define LOGI_HEADSET_REQUEST_FUNCTION	3
+
 #define LOGI_HEADSET_POLL_INTERVAL	(120 * HZ)
 
 /* Wait between a power-on event and the request, so the radio link settles. */
@@ -223,6 +236,20 @@ static void logi_headset_poll(struct work_struct *work)
 	queue_delayed_work(system_dfl_wq, &headset->poll, LOGI_HEADSET_POLL_INTERVAL);
 }
 
+/* Whether the frame reports that the headset is off or out of range. */
+static bool logi_headset_is_gone(const struct logi_headset_model *model,
+				 const u8 *data)
+{
+	const u8 *request = model->request + model->offset;
+
+	if (data[LOGI_HEADSET_ERROR] != LOGI_HEADSET_ERROR_VALUE)
+		return data[LOGI_HEADSET_POWER_STATE] == 0x00;
+
+	return data[LOGI_HEADSET_ERROR_CODE] == LOGI_HEADSET_ERROR_UNREACHABLE &&
+	       !memcmp(&data[LOGI_HEADSET_ERROR_REQUEST],
+		       &request[LOGI_HEADSET_REQUEST_FUNCTION], 2);
+}
+
 static int logi_headset_raw_event(struct hid_device *hdev,
 				  struct hid_report *report, u8 *data, int size)
 {
@@ -252,12 +279,13 @@ static int logi_headset_raw_event(struct hid_device *hdev,
 		}
 		break;
 	case LOGI_HEADSET_KIND_POWER:
-		if (data[LOGI_HEADSET_POWER_STATE] == 0x00) {
+		if (logi_headset_is_gone(model, data)) {
 			if (headset->present) {
 				headset->present = false;
 				changed = true;
 			}
-		} else if (!headset->wake_queued && !headset->removing) {
+		} else if (data[LOGI_HEADSET_ERROR] != LOGI_HEADSET_ERROR_VALUE &&
+			   !headset->wake_queued && !headset->removing) {
 			/*
 			 * The headset came on. Only the first such event moves the
 			 * request forward, so a burst of them cannot keep pushing it
