@@ -12,7 +12,7 @@
 set -eu
 
 NAME=hid-logitech-headset
-VERSION=0.4
+VERSION=0.5
 SRC="/usr/src/$NAME-$VERSION"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KVER="$(uname -r)"
