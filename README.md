@@ -7,7 +7,7 @@ UPower, GNOME and the Plasma battery applet show its level.
 This is the out-of-tree build of a patch under review on linux-input:
 https://lore.kernel.org/linux-input/20261011124110.62621-1-meven@kde.org/T/#u
 (v3, v4 follows on the same list). PRO X3 support is Michael Neys's patch on the same list:
-https://lore.kernel.org/linux-input/20261223-pro-x3-v1-1-91a34d86822c@neys.be/
+https://lore.kernel.org/linux-input/20261224-pro-x3-v2-1-be4bc7b52ed8@neys.be/
 The source is the v4 patch plus that one, with the USB ids carried locally
 since `hid-ids.h` is private to the kernel tree.
 

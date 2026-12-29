@@ -76,9 +76,13 @@ static const u8 logi_headset_pro_x3_request[] = {
 	0x50, 0x23, 0x08, 0x00, 0x03, 0x1a, 0x00, 0x03, 0x00, 0x05, 0x0a
 };
 
-/* driver_data of each device is an index into this table. */
-enum logi_headset_model_index {
-	LOGI_HEADSET_PRO_X_2,
+/*
+ * driver_data is an index into this table, not a pointer, because new_id in
+ * sysfs can bind a device with any driver_data value. It starts at 1, so a
+ * device bound through new_id without driver_data has no model.
+ */
+enum logi_headset_model_id {
+	LOGI_HEADSET_PRO_X_2 = 1,
 	LOGI_HEADSET_PRO_X3,
 };
 
@@ -227,7 +231,7 @@ static int logi_headset_raw_event(struct hid_device *hdev,
 	unsigned long flags;
 	bool changed = false;
 
-	/* The report ID, and on report 0x50 the address of the headset. */
+	/* The report ID, and for report 0x50 the headset address, must match. */
 	if (size <= LOGI_HEADSET_BATTERY_STATE + model->offset ||
 	    memcmp(data, model->request, 1 + model->offset))
 		return 0;
@@ -285,8 +289,7 @@ static int logi_headset_probe(struct hid_device *hdev,
 	const char *name;
 	int ret;
 
-	/* A device added through new_id can carry any driver_data. */
-	if (id->driver_data >= ARRAY_SIZE(logi_headset_models))
+	if (!id->driver_data || id->driver_data >= ARRAY_SIZE(logi_headset_models))
 		return -ENODEV;
 
 	headset = devm_kzalloc(&hdev->dev, sizeof(*headset), GFP_KERNEL);
